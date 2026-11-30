@@ -398,6 +398,9 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int show){
   GdiplusStartupInput gi; ULONG_PTR token; GdiplusStartup(&token,&gi,nullptr);
   wchar_t path[MAX_PATH]; GetModuleFileNameW(nullptr,path,MAX_PATH); std::wstring dir(path); dir=dir.substr(0,dir.find_last_of(L"\\/")); face=Image::FromFile((dir+L"\\face.png").c_str()); makeKeys();
-  WNDCLASSW wc{}; wc.lpfnWndProc=windowProc; wc.hInstance=instance; wc.lpszClassName=L"NativeCalculator"; wc.hCursor=LoadCursor(nullptr,IDC_ARROW); RegisterClassW(&wc);
+  WNDCLASSEXW wc{}; wc.cbSize=sizeof(wc); wc.lpfnWndProc=windowProc; wc.hInstance=instance; wc.lpszClassName=L"NativeCalculator"; wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
+  wc.hIcon=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetrics(SM_CXICON),GetSystemMetrics(SM_CYICON),LR_DEFAULTCOLOR);
+  wc.hIconSm=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(101),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_DEFAULTCOLOR);
+  RegisterClassExW(&wc);
   HWND h=CreateWindowW(wc.lpszClassName,L"FX-50FH II — C++ prototype",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,440,860,nullptr,nullptr,instance,nullptr); ShowWindow(h,show); MSG m; while(GetMessage(&m,nullptr,0,0)>0){TranslateMessage(&m);DispatchMessage(&m);} delete face; GdiplusShutdown(token); return 0;
 }

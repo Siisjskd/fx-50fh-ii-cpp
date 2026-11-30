@@ -17,10 +17,10 @@ For linear regression: select `MODE` → `5` → `1` (Lin), enter each pair as `
 Install Visual Studio 2022 C++ Build Tools, open an **x64 Native Tools Command Prompt**, and run in this folder:
 
 ```bat
-cl /EHsc /std:c++17 /utf-8 main.cpp /link /SUBSYSTEM:WINDOWS /OUT:calculator.exe
+build.cmd
 ```
 
-Run `calculator.exe` with `face.png` in the same directory. No browser or web server is required.
+The build script compiles the Windows icon resource and embeds it in the executable. Run `calculator.exe` with `face.png` in the same directory. No browser or web server is required.
 
 To build and run the current core tests:
 
