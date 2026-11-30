@@ -8,6 +8,8 @@ Current features include ordinary and scientific arithmetic, partial complex and
 
 Non-integer results display ten decimal places where practical. The result font scales to fit the screen; very large and very small numbers use scientific notation.
 
+The REPLAY pad moves the editing cursor left or right and browses previous calculations up or down in COMP, CMPLX, and BASE modes. The computer arrow keys work as well. The LCD uses a dot-matrix input line and segmented result digits; these are an approximation of the physical display.
+
 For linear regression: select `MODE` → `5` → `1` (Lin), enter each pair as `x , y` followed by `M+`, then use `SHIFT` → `2` → `1` (VAR) and the right arrow to navigate to coefficients `a`, `b`, and `r`.
 
 ## Build on Windows

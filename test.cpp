@@ -63,6 +63,15 @@ int main() {
   auto single=linearRegression({{2,7}});if(single.meanX!=2 || single.meanY!=7 || !std::isnan(single.sampleX))return 1;
   auto flat=linearRegression({{1,3},{2,3}});if(flat.a!=3 || flat.b!=0 || !std::isnan(flat.r))return 1;
   press(L"AC");press(L"3");press(L",");press(L"7");press(L"SHIFT");press(L"MPLUS");if(pairs.size()!=2)return 1;
+  press(L"MODE");press(L"1");press(L"1");press(L"2");press(L"+");press(L"3");press(L"EXE");if(answer!=15)return 1;
+  press(L"LEFT");if(showingResult||inputCursor!=input.size())return 1;press(L"DEL");press(L"4");press(L"EXE");if(answer!=16)return 1;
+  press(L"UP");if(input!=L"12+3" || result!=L"15")return 1;press(L"DOWN");if(input!=L"12+4" || result!=L"16")return 1;
+  press(L"AC");press(L"UP");if(input!=L"12+4")return 1;press(L"DOWN");if(!input.empty())return 1;
+  press(L"SQRT");press(L"9");press(L"LEFT");press(L"DEL");if(input!=L"9"||inputCursor!=0)return 1;
+  press(L"AC");press(L"1");press(L"2");press(L"3");press(L"LEFT");press(L"LEFT");press(L"+");if(input!=L"1+23")return 1;press(L"EXE");if(answer!=24)return 1;
+  press(L"+");press(L"2");press(L"EXE");if(answer!=26)return 1;press(L"7");if(input!=L"7")return 1;
+  press(L"MODE");press(L"2");press(L"1");press(L"+");press(L"2");press(L"ENG");press(L"EXE");
+  press(L"3");press(L"+");press(L"4");press(L"ENG");press(L"EXE");press(L"UP");press(L"SHIFT");press(L"EXE");if(result!=L"2")return 1;press(L"DOWN");if(displayedComplex!=std::complex<double>(3,4))return 1;
   try { completedExpression(L"1)"); return 1; } catch (const std::exception&) {}
   std::cout << "Core checks passed\n";
 }
