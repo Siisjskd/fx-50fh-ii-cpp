@@ -6,6 +6,8 @@ A native Windows calculator prototype based on the behavior and layout of the FX
 
 Current features include ordinary and scientific arithmetic, partial complex and base-n modes, partial single-variable statistics, linear regression, variables and constants, and 23 built-in formulas. See the source and tests for the actual implementation and its limitations.
 
+Non-integer results display ten decimal places where practical. The result font scales to fit the screen; very large and very small numbers use scientific notation.
+
 For linear regression: select `MODE` → `5` → `1` (Lin), enter each pair as `x , y` followed by `M+`, then use `SHIFT` → `2` → `1` (VAR) and the right arrow to navigate to coefficients `a`, `b`, and `r`.
 
 ## Build on Windows

@@ -159,7 +159,15 @@ void makeKeys(){
   int nx[]={132,258,384,511,637}, ny[]={1148,1263,1372,1491};
   for(int r=0;r<4;r++) for(int c=0;c<5;c++) add(nx[c],ny[r],112,88,nums[r][c]);
 }
-std::wstring format(double n){if(n==0)n=0; std::wostringstream o; o<<std::setprecision(10)<<n; return o.str();}
+std::wstring format(double n){
+  if(n==0)n=0;
+  std::wostringstream o;
+  const double magnitude=std::abs(n);
+  if(magnitude!=0 && (magnitude<1e-10 || magnitude>=1e10)) o<<std::scientific<<std::setprecision(10)<<n;
+  else if(std::trunc(n)==n) o<<std::fixed<<std::setprecision(0)<<n;
+  else o<<std::fixed<<std::setprecision(10)<<n;
+  return o.str();
+}
 std::wstring displayInput(const std::wstring& source){
   std::wstring text=source;
   const std::pair<std::wstring,std::wstring> substitutions[]={
@@ -315,7 +323,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
   case WM_PAINT:{PAINTSTRUCT ps; HDC dc=BeginPaint(h,&ps); RECT r; GetClientRect(h,&r); if(r.right<=0 || r.bottom<=0){EndPaint(h,&ps); return 0;} HDC buffer=CreateCompatibleDC(dc); HBITMAP bitmap=CreateCompatibleBitmap(dc,r.right,r.bottom); HGDIOBJ previous=SelectObject(buffer,bitmap); {
     Graphics g(buffer); g.Clear(Color(255,233,234,236)); g.SetInterpolationMode(InterpolationModeHighQualityBicubic); float s=std::min(r.right/881.f,r.bottom/1785.f); float ox=(r.right-881*s)/2,oy=(r.bottom-1785*s)/2; g.TranslateTransform(ox,oy); g.ScaleTransform(s,s); if(face && face->GetLastStatus()==Ok)g.DrawImage(face,0,0,881,1785);
     SolidBrush bg(Color(255,218,231,226)), ink(Color(255,34,40,43)); g.FillRectangle(&bg,145,288,588,245);
-    FontFamily family(L"Consolas"); Font statusFont(&family,24), top(&family,43), big(&family,67); StringFormat left; left.SetTrimming(StringTrimmingEllipsisCharacter); StringFormat right; right.SetAlignment(StringAlignmentFar); right.SetTrimming(StringTrimmingEllipsisCharacter);
+    FontFamily family(L"Consolas"); Font statusFont(&family,24), top(&family,43), big(&family,67); StringFormat left; left.SetTrimming(StringTrimmingNone); StringFormat right; right.SetAlignment(StringAlignmentFar); right.SetTrimming(StringTrimmingNone); right.SetFormatFlags(StringFormatFlagsNoWrap);
     std::wstring status=(shift?L"S ":alpha?L"A ":L"")+std::wstring(regMode?L"REG ":statMode?L"SD ":baseMode?L"BASE ":complexMode?L"CMPLX ":L"")+(baseMode?(currentBase==16?L"HEX":currentBase==2?L"BIN":currentBase==8?L"OCT":L"DEC"):(degree?L"D":L"R"))+(memory!=0?L" M":L"")+(complexMode&&showImag?L" i":L""); g.DrawString(status.c_str(),-1,&statusFont,PointF(158,299),&ink);
     std::wstring upper=displayInput(input), shown=message.empty()?result:message;
     if(formulaStage==1){upper=std::to_wstring(formulaIndex+1)+L":"+formulaSpecs[formulaIndex].name;shown=formulaDigits.empty()?L"EXE":formulaDigits;}
@@ -323,7 +331,10 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     else if(formulaStage==3){upper=formulaSecond?L"x2":formulaSpecs[formulaIndex].result;shown=format(formulaSecond?formulaResult.second:formulaResult.first);}
     else if(menu!=Menu::None){if(menu==Menu::Mode){upper=menuPage?L"SD  REG  PRGM":L"COMP CMPLX BASE"; shown=menuPage?L"4   5   6":L"1   2   3";} else if(menu==Menu::Setup){upper=L"Deg  Rad  Gra";shown=L"1   2   3";} else if(menu==Menu::RegType){upper=menuPage?L"Inv Quad AB-Exp":L"Lin Log Exp Pwr";shown=menuPage?L"1  2  3":L"1  2  3  4";} else if(menu==Menu::RegRoot){upper=L"VAR MINMAX TYPE";shown=L"1   2   3";} else if(menu==Menu::RegVar){upper=menuPage==0?L"xMean xSigma sx":menuPage==1?L"yMean ySigma sy":L"a    b    r";shown=L"1   2   3";} else if(menu==Menu::RegMinMax){upper=menuPage?L"minY maxY":L"minX maxX";shown=L"1   2";} else if(menu==Menu::Sum){upper=regMode&&menuPage?L"sumY2 sumY sumXY":L"sumX2 sumX n";shown=L"1   2   3";} else if(menu==Menu::Constants){upper=L""; for(int i=0;i<4;i++){if(i)upper+=L" "; upper+=constantNames[menuPage*4+i];} shown=L"1  2  3  4";} else if(menu==Menu::Logic){upper=menuPage?L"xor Not Neg":L"and or xnor"; shown=L"1   2   3";} else {upper=menuPage?L"minX maxX":L"mean  sigma  s"; shown=menuPage?L"1   2":L"1   2   3";}}
     if(upper.size()>18)upper=upper.substr(upper.size()-18);
-    g.DrawString(upper.c_str(),-1,&top,RectF(165,342,550,65),&left,&ink); if(menu==Menu::None)drawRadicalBars(g,upper,top,left,165,342); g.DrawString(shown.c_str(),-1,&big,RectF(160,420,545,86),&right,&ink);
+    g.DrawString(upper.c_str(),-1,&top,RectF(165,342,550,65),&left,&ink); if(menu==Menu::None)drawRadicalBars(g,upper,top,left,165,342);
+    RectF measured; g.MeasureString(shown.c_str(),-1,&big,PointF(0,0),&right,&measured);
+    float resultSize=measured.Width>535?67.0f*535.0f/measured.Width:67.0f;
+    Font resultFont(&family,resultSize); g.DrawString(shown.c_str(),-1,&resultFont,RectF(160,420,545,86),&right,&ink);
     } BitBlt(dc,0,0,r.right,r.bottom,buffer,0,0,SRCCOPY); SelectObject(buffer,previous); DeleteObject(bitmap); DeleteDC(buffer); EndPaint(h,&ps); return 0;}
   case WM_DESTROY:PostQuitMessage(0);return 0;
   } return DefWindowProc(h,msg,wp,lp);

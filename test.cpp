@@ -21,6 +21,7 @@ int main() {
   input=L"asin(0.5"; press(L"EXE"); if(std::abs(answer-30)>1e-8) return 1;
   press(L"AC"); press(L"2"); press(L"("); press(L"3"); press(L"+"); press(L"4"); press(L"EXE"); if(answer!=14) return 1;
   if(format(1e-20)==L"0") return 1;
+  if(format(1.0/3.0)!=L"0.3333333333" || format(12.5)!=L"12.5000000000" || format(42)!=L"42") return 1;
   press(L"MODE"); press(L"4"); if(!statMode) return 1;
   press(L"1"); press(L"MPLUS"); press(L"3"); press(L"MPLUS");
   press(L"SHIFT"); press(L"2"); press(L"1"); press(L"EXE"); if(std::abs(answer-2)>1e-8) return 1;
