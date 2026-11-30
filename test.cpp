@@ -52,6 +52,16 @@ int main() {
   if(formulaStage!=3 || std::abs(formulaResult.first-2)>1e-9 || std::abs(formulaResult.second-1)>1e-9)return 1;
   press(L"DOWN"); if(!formulaSecond)return 1; press(L"AC");
   for(int id=1;id<=23;++id){std::vector<double> values(wcslen(formulaSpecs[id-1].vars),1.0);if(id==1){values={1,-3,2};} if(id==3){values={3,4,5};} if(id==17){values={2,4,1,2};} if(!std::isfinite(calculateFormula(id,values,true).first))return 1;}
+  press(L"MODE"); press(L"5"); if(menu!=Menu::RegType || !regMode)return 1; press(L"1");
+  press(L"1"); press(L","); press(L"3"); press(L"MPLUS");
+  press(L"2"); press(L","); press(L"5"); press(L"MPLUS");
+  press(L"3"); press(L","); press(L"7"); press(L"MPLUS"); if(pairs.size()!=3)return 1;
+  press(L"SHIFT"); press(L"2"); press(L"1"); press(L"RIGHT"); press(L"RIGHT"); press(L"1"); press(L"EXE"); if(std::abs(answer-1)>1e-9)return 1;
+  press(L"AC"); press(L"SHIFT"); press(L"2"); press(L"1"); press(L"RIGHT"); press(L"RIGHT"); press(L"2"); press(L"EXE"); if(std::abs(answer-2)>1e-9)return 1;
+  press(L"AC"); press(L"SHIFT"); press(L"1"); press(L"RIGHT"); press(L"3"); press(L"EXE"); if(std::abs(answer-34)>1e-9)return 1;
+  auto single=linearRegression({{2,7}});if(single.meanX!=2 || single.meanY!=7 || !std::isnan(single.sampleX))return 1;
+  auto flat=linearRegression({{1,3},{2,3}});if(flat.a!=3 || flat.b!=0 || !std::isnan(flat.r))return 1;
+  press(L"AC");press(L"3");press(L",");press(L"7");press(L"SHIFT");press(L"MPLUS");if(pairs.size()!=2)return 1;
   try { completedExpression(L"1)"); return 1; } catch (const std::exception&) {}
   std::cout << "Core checks passed\n";
 }

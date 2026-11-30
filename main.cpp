@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <complex>
 #include "formulas.h"
+#include "regression.h"
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
@@ -38,10 +39,12 @@ int variableIndex(const std::wstring& key){
   return -1;
 }
 std::vector<double> samples;
-enum class Menu { None, Mode, Setup, Sum, Var, Constants, Logic };
+std::vector<std::pair<double,double>> pairs;
+enum class Menu { None, Mode, Setup, Sum, Var, Constants, Logic, RegType, RegRoot, RegVar, RegMinMax };
 Menu menu=Menu::None;
 int menuPage=0;
 bool statMode=false;
+bool regMode=false;
 bool baseMode=false;
 bool complexMode=false, showImag=false;
 std::complex<double> complexAnswer(0,0);
@@ -223,16 +226,23 @@ void press(const std::wstring& k){
   }
   if(menu!=Menu::None){
     if(k==L"AC" || k==L"ON"){menu=Menu::None; return;}
-    if(k==L"LEFT" || k==L"RIGHT"){if(menu==Menu::Constants)menuPage=(menuPage+(k==L"RIGHT"?1:9))%10; else if(menu==Menu::Mode || menu==Menu::Var || menu==Menu::Logic) menuPage=1-menuPage; return;}
+    if(k==L"LEFT" || k==L"RIGHT"){if(menu==Menu::Constants)menuPage=(menuPage+(k==L"RIGHT"?1:9))%10; else if(menu==Menu::RegVar)menuPage=(menuPage+(k==L"RIGHT"?1:2))%3;else if(menu==Menu::Mode || menu==Menu::Var || menu==Menu::Logic || menu==Menu::RegType || menu==Menu::RegMinMax || (menu==Menu::Sum&&regMode)) menuPage=1-menuPage; return;}
     if(k.size()!=1 || k[0]<L'1' || k[0]>L'6') return;
     int n=k[0]-L'0'; Menu selected=menu; menu=Menu::None;
     if(selected==Menu::Mode){
-      if(n==1 || n==2 || n==3 || n==4){bool next=n==4; if(next!=statMode) samples.clear(); statMode=next; baseMode=n==3; complexMode=n==2; showImag=false; currentBase=10; input.clear(); result=L"0";}
+      if(n>=1 && n<=5){bool next=n==4; if(next!=statMode || (n==5)!=regMode){samples.clear();pairs.clear();} statMode=next; regMode=n==5;baseMode=n==3; complexMode=n==2; showImag=false; currentBase=10; input.clear(); result=L"0";if(regMode){menu=Menu::RegType;menuPage=0;}}
       else message=L"Not implemented";
     } else if(selected==Menu::Setup){if(n==1 || n==2)degree=n==1; else message=L"Not implemented";}
     else if(selected==Menu::Constants){if(n<=4){std::wostringstream value; value<<std::setprecision(15)<<constantValues[menuPage*4+n-1]; input+=L"("+value.str()+L")";}}
     else if(selected==Menu::Logic){if(n<=3){const wchar_t ops[2][3]={{L'\uE010',L'\uE011',L'\uE013'},{L'\uE012',L'\uE014',L'\uE015'}};input+=ops[menuPage][n-1];if(menuPage==1 && n>=2)input+=L'(';} }
+    else if(selected==Menu::RegType){if(menuPage==0&&n==1){input.clear();result=L"0";}else{message=L"Lin only";menu=Menu::RegType;}}
+    else if(selected==Menu::RegRoot){if(n==1){menu=Menu::RegVar;menuPage=0;}else if(n==2){menu=Menu::RegMinMax;menuPage=0;}else if(n==3){menu=Menu::RegType;menuPage=0;}}
+    else if(selected==Menu::RegVar){
+      try{if(n>3)return;auto s=linearRegression(pairs);double values[3][3]={{s.meanX,s.sigmaX,s.sampleX},{s.meanY,s.sigmaY,s.sampleY},{s.a,s.b,s.r}};double value=values[menuPage][n-1];if(!std::isfinite(value))throw std::runtime_error("math");std::wostringstream out;out<<std::setprecision(15)<<value;input+=L"("+out.str()+L")";}catch(...){message=L"Math ERROR";}
+    }
+    else if(selected==Menu::RegMinMax){if(pairs.empty()||n>2){message=L"No data";return;}double v=menuPage?pairs[0].second:pairs[0].first;for(const auto& p:pairs){double w=menuPage?p.second:p.first;v=n==1?std::min(v,w):std::max(v,w);}input+=L"("+format(v)+L")";}
     else {
+      if(selected==Menu::Sum && regMode){if(pairs.empty() || n>3){message=L"No data";return;}double v=0;for(const auto& p:pairs){if(menuPage==0)v+=n==1?p.first*p.first:n==2?p.first:1;else v+=n==1?p.second*p.second:n==2?p.second:p.first*p.second;}input+=L"("+format(v)+L")";return;}
       double value=0; if(samples.empty()){message=L"No data"; return;}
       double sum=0, sq=0; for(double x:samples){sum+=x; sq+=x*x;}
       if(selected==Menu::Sum){if(n==1)value=sq; else if(n==2)value=sum; else if(n==3)value=(double)samples.size(); else return;}
@@ -252,7 +262,7 @@ void press(const std::wstring& k){
   if(k==L"FMLA" && !sh && !formulaStage){formulaStage=1;formulaIndex=0;formulaDigits.clear();formulaLook=false;input.clear();result=L"0";return;}
   if(k==L"FMLA" && sh && formulaStage==2){formulaLook=!formulaLook;return;}
   if(sh && k==L"7"){menu=Menu::Constants; menuPage=0; return;}
-  if(sh && statMode && (k==L"1" || k==L"2")){menu=k==L"1"?Menu::Sum:Menu::Var; menuPage=0; return;}
+  if(sh && (statMode||regMode) && (k==L"1" || k==L"2")){menu=k==L"1"?Menu::Sum:regMode?Menu::RegRoot:Menu::Var; menuPage=0; return;}
   if(complexMode && sh && k==L"EXE"){showImag=!showImag;result=format(showImag?complexAnswer.imag():complexAnswer.real());return;}
   if(complexMode && !sh && k==L"ENG"){input+=L"i";return;}
   if(complexMode && sh && (k==L"(" || k==L")" || k==L",")){input+=k==L"("?L"arg(":k==L")"?L"abs(":L"conj(";return;}
@@ -270,12 +280,14 @@ void press(const std::wstring& k){
   }
   if(k==L"EXE"){try{std::wstring complete=completedExpression(input); if(baseMode){BaseParser parser{complete,0,currentBase}; answer=(double)parser.evaluate(); result=formatBase((int64_t)answer,currentBase);} else if(complexMode){ComplexParser parser{complete,0}; complexAnswer=parser.evaluate(); if(std::abs(complexAnswer.real())<1e-14*std::abs(complexAnswer))complexAnswer.real(0);if(std::abs(complexAnswer.imag())<1e-14*std::abs(complexAnswer))complexAnswer.imag(0);answer=complexAnswer.real();showImag=false;result=format(answer);} else {Parser parser{complete,0,degree}; answer=parser.evaluate(); result=format(answer);}}catch(...){result=L"Error";} return;}
   if(k==L"MPLUS"){
+    if(regMode){try{size_t comma=input.find(L',');if(comma==std::wstring::npos || input.find(L',',comma+1)!=std::wstring::npos)throw std::runtime_error("syntax");std::wstring x=completedExpression(input.substr(0,comma)),y=completedExpression(input.substr(comma+1));Parser xp{x,0,degree},yp{y,0,degree};std::pair<double,double> value{xp.evaluate(),yp.evaluate()};if(sh){auto it=std::find(pairs.rbegin(),pairs.rend(),value);if(it!=pairs.rend())pairs.erase(std::next(it).base());}else{if(pairs.size()>=40)throw std::runtime_error("full");pairs.push_back(value);}result=L"n="+std::to_wstring(pairs.size());input.clear();}catch(...){result=L"Error";}return;}
     try{double v=answer; if(!input.empty()){std::wstring complete=completedExpression(input); Parser parser{complete,0,degree}; v=parser.evaluate();}
       if(statMode){if(sh){auto it=std::find(samples.rbegin(),samples.rend(),v); if(it!=samples.rend())samples.erase(std::next(it).base());} else samples.push_back(v); result=L"n="+std::to_wstring(samples.size()); input.clear();}
       else {memory+=sh?-v:v; result=format(memory);}
     }catch(...){result=L"Error";} return;
   }
   if(sh && k==L"("){input+=L"%"; return;}
+  if(regMode && k==L","){input+=L",";return;}
   if(k.size()==1 && (iswdigit(k[0]) || k==L"." || k==L"+" || k==L"-" || k==L"*" || k==L"/" || k==L"(" || k==L")")){input+=k; return;}
   if(k==L"ANS") input+=L"Ans";
   else if(k==L"EXP" && sh) input+=L"pi";
@@ -304,12 +316,12 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM wp,LPARAM lp){
     Graphics g(buffer); g.Clear(Color(255,233,234,236)); g.SetInterpolationMode(InterpolationModeHighQualityBicubic); float s=std::min(r.right/881.f,r.bottom/1785.f); float ox=(r.right-881*s)/2,oy=(r.bottom-1785*s)/2; g.TranslateTransform(ox,oy); g.ScaleTransform(s,s); if(face && face->GetLastStatus()==Ok)g.DrawImage(face,0,0,881,1785);
     SolidBrush bg(Color(255,218,231,226)), ink(Color(255,34,40,43)); g.FillRectangle(&bg,145,288,588,245);
     FontFamily family(L"Consolas"); Font statusFont(&family,24), top(&family,43), big(&family,67); StringFormat left; left.SetTrimming(StringTrimmingEllipsisCharacter); StringFormat right; right.SetAlignment(StringAlignmentFar); right.SetTrimming(StringTrimmingEllipsisCharacter);
-    std::wstring status=(shift?L"S ":alpha?L"A ":L"")+std::wstring(statMode?L"SD ":baseMode?L"BASE ":complexMode?L"CMPLX ":L"")+(baseMode?(currentBase==16?L"HEX":currentBase==2?L"BIN":currentBase==8?L"OCT":L"DEC"):(degree?L"D":L"R"))+(memory!=0?L" M":L"")+(complexMode&&showImag?L" i":L""); g.DrawString(status.c_str(),-1,&statusFont,PointF(158,299),&ink);
+    std::wstring status=(shift?L"S ":alpha?L"A ":L"")+std::wstring(regMode?L"REG ":statMode?L"SD ":baseMode?L"BASE ":complexMode?L"CMPLX ":L"")+(baseMode?(currentBase==16?L"HEX":currentBase==2?L"BIN":currentBase==8?L"OCT":L"DEC"):(degree?L"D":L"R"))+(memory!=0?L" M":L"")+(complexMode&&showImag?L" i":L""); g.DrawString(status.c_str(),-1,&statusFont,PointF(158,299),&ink);
     std::wstring upper=displayInput(input), shown=message.empty()?result:message;
     if(formulaStage==1){upper=std::to_wstring(formulaIndex+1)+L":"+formulaSpecs[formulaIndex].name;shown=formulaDigits.empty()?L"EXE":formulaDigits;}
     else if(formulaStage==2){upper=formulaLook?formulaSpecs[formulaIndex].look:std::wstring(1,formulaSpecs[formulaIndex].vars[formulaVar])+L"? "+displayInput(input);shown=message;}
     else if(formulaStage==3){upper=formulaSecond?L"x2":formulaSpecs[formulaIndex].result;shown=format(formulaSecond?formulaResult.second:formulaResult.first);}
-    else if(menu!=Menu::None){if(menu==Menu::Mode){upper=menuPage?L"SD  REG  PRGM":L"COMP CMPLX BASE"; shown=menuPage?L"4   5   6":L"1   2   3";} else if(menu==Menu::Setup){upper=L"Deg  Rad  Gra";shown=L"1   2   3";} else if(menu==Menu::Sum){upper=L"sumX2 sumX n";shown=L"1   2   3";} else if(menu==Menu::Constants){upper=L""; for(int i=0;i<4;i++){if(i)upper+=L" "; upper+=constantNames[menuPage*4+i];} shown=L"1  2  3  4";} else if(menu==Menu::Logic){upper=menuPage?L"xor Not Neg":L"and or xnor"; shown=L"1   2   3";} else {upper=menuPage?L"minX maxX":L"mean  sigma  s"; shown=menuPage?L"1   2":L"1   2   3";}}
+    else if(menu!=Menu::None){if(menu==Menu::Mode){upper=menuPage?L"SD  REG  PRGM":L"COMP CMPLX BASE"; shown=menuPage?L"4   5   6":L"1   2   3";} else if(menu==Menu::Setup){upper=L"Deg  Rad  Gra";shown=L"1   2   3";} else if(menu==Menu::RegType){upper=menuPage?L"Inv Quad AB-Exp":L"Lin Log Exp Pwr";shown=menuPage?L"1  2  3":L"1  2  3  4";} else if(menu==Menu::RegRoot){upper=L"VAR MINMAX TYPE";shown=L"1   2   3";} else if(menu==Menu::RegVar){upper=menuPage==0?L"xMean xSigma sx":menuPage==1?L"yMean ySigma sy":L"a    b    r";shown=L"1   2   3";} else if(menu==Menu::RegMinMax){upper=menuPage?L"minY maxY":L"minX maxX";shown=L"1   2";} else if(menu==Menu::Sum){upper=regMode&&menuPage?L"sumY2 sumY sumXY":L"sumX2 sumX n";shown=L"1   2   3";} else if(menu==Menu::Constants){upper=L""; for(int i=0;i<4;i++){if(i)upper+=L" "; upper+=constantNames[menuPage*4+i];} shown=L"1  2  3  4";} else if(menu==Menu::Logic){upper=menuPage?L"xor Not Neg":L"and or xnor"; shown=L"1   2   3";} else {upper=menuPage?L"minX maxX":L"mean  sigma  s"; shown=menuPage?L"1   2":L"1   2   3";}}
     if(upper.size()>18)upper=upper.substr(upper.size()-18);
     g.DrawString(upper.c_str(),-1,&top,RectF(165,342,550,65),&left,&ink); if(menu==Menu::None)drawRadicalBars(g,upper,top,left,165,342); g.DrawString(shown.c_str(),-1,&big,RectF(160,420,545,86),&right,&ink);
     } BitBlt(dc,0,0,r.right,r.bottom,buffer,0,0,SRCCOPY); SelectObject(buffer,previous); DeleteObject(bitmap); DeleteDC(buffer); EndPaint(h,&ps); return 0;}

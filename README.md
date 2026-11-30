@@ -2,9 +2,11 @@
 
 A native Windows calculator prototype based on the behavior and layout of the FX-50FH II. Developed by [@Siisjskd](https://github.com/Siisjskd) with assistance from OpenAI Codex, building on the work of [throwingogo-hub/fx-50fh-ii](https://github.com/throwingogo-hub/fx-50fh-ii).
 
-**This project is incomplete.** The program and regression modes and some functions and edge cases are not implemented. It has not been fully checked against a physical calculator; do not rely on it for important calculations or exams.
+**This project is incomplete.** Program mode, non-linear regression, and some functions and edge cases are not implemented. It has not been fully checked against a physical calculator; do not rely on it for important calculations or exams.
 
-Current features include ordinary and scientific arithmetic, partial complex and base-n modes, partial single-variable statistics, variables and constants, and 23 built-in formulas. See the source and tests for the actual implementation and its limitations.
+Current features include ordinary and scientific arithmetic, partial complex and base-n modes, partial single-variable statistics, linear regression, variables and constants, and 23 built-in formulas. See the source and tests for the actual implementation and its limitations.
+
+For linear regression: select `MODE` → `5` → `1` (Lin), enter each pair as `x , y` followed by `M+`, then use `SHIFT` → `2` → `1` (VAR) and the right arrow to navigate to coefficients `a`, `b`, and `r`.
 
 ## Build on Windows
 
