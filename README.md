@@ -2,7 +2,21 @@
 
 A native Windows calculator prototype based on the behavior and layout of the FX-50FH II. Developed by [@Siisjskd](https://github.com/Siisjskd) with assistance from OpenAI Codex, building on the work of [throwingogo-hub/fx-50fh-ii](https://github.com/throwingogo-hub/fx-50fh-ii).
 
+**[Download the Windows preview (v0.2.0)](https://github.com/Siisjskd/fx-50fh-ii-cpp/releases/tag/v0.2.0)** · [Source and build instructions](#build-on-windows) · [中文簡介](#中文簡介)
+
+![Actual Windows calculator prototype window](screenshot.png)
+
 **This project is incomplete.** Program mode, non-linear regression, and some functions and edge cases are not implemented. It has not been fully checked against a physical calculator; do not rely on it for important calculations or exams.
+
+## Try it on Windows
+
+1. Download `fx-50fh-ii-cpp-v0.2.0-windows.zip` from the [release page](https://github.com/Siisjskd/fx-50fh-ii-cpp/releases/tag/v0.2.0).
+2. Extract the ZIP and open `calculator.exe`. Keep `face.png` in the same folder.
+3. Use the on-screen keys or the computer keyboard. For example, enter `100 / 7` and press `Enter`.
+
+The release is a preview and may produce incorrect results. Please report reproducible problems using the [issue tracker](https://github.com/Siisjskd/fx-50fh-ii-cpp/issues).
+
+## Features and current status
 
 Current features include ordinary and scientific arithmetic, partial complex and base-n modes, partial single-variable statistics, linear regression, variables and constants, and 23 built-in formulas. See the source and tests for the actual implementation and its limitations.
 
@@ -37,4 +51,8 @@ The upstream project's MIT license and copyright notice are preserved in [LICENS
 
 ---
 
-这是一个 Windows 原生 C++ 计算器原型，由 @Siisjskd 与 OpenAI Codex 协作开发，参考了上方链接的开源项目。功能尚未完成，不能保证与实体机一致。编译和测试命令见上文。
+## 中文簡介
+
+這是一個參考 FX-50FH II 的 Windows 原生 C++ 計算器原型，由 @Siisjskd 與 OpenAI Codex 協作開發，並參考上方連結的開源項目。
+
+從 [發布頁下載 Windows 預覽版](https://github.com/Siisjskd/fx-50fh-ii-cpp/releases/tag/v0.2.0)，解壓後執行 `calculator.exe`，並保持 `face.png` 在同一資料夾。專案仍在開發，功能尚未完成，亦不能保證與實體機一致。
