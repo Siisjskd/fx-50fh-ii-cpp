@@ -20,7 +20,7 @@ void drawDotMatrix(Gdiplus::Graphics& g,const std::wstring& text,float x,float y
 bool drawSegmentResult(Gdiplus::Graphics& g,const std::wstring& text,float right,float y,float maxWidth,float height){
   if(text.empty())return true;
   int cells=0,points=0;
-  for(wchar_t c:text){if(c==L'.'){++points;continue;}if((c>=L'0'&&c<=L'9')||(c>=L'A'&&c<=L'F')||c==L'e'||c==L'-'||c==L'+')++cells;else return false;}
+  for(wchar_t c:text){if(c==L'.'){++points;continue;}if((c>=L'0'&&c<=L'9')||(c>=L'A'&&c<=L'F')||c==L'e'||c==L'-'||c==L'+'||c==L'\u2310')++cells;else return false;}
   if(!cells)return false;
   const float scale=std::min(1.0f,maxWidth/(cells*43.0f+points*5.0f));
   float h=height*scale,w=34.0f*scale,t=6.0f*scale,gap=1.3f*scale,pitch=43.0f*scale;
@@ -34,6 +34,7 @@ bool drawSegmentResult(Gdiplus::Graphics& g,const std::wstring& text,float right
   };
   for(wchar_t c:text){
     if(c==L'.'){g.FillEllipse(&ink,x-3*scale,y+h-6*scale,5*scale,5*scale);x+=5*scale;continue;}
+    if(c==L'\u2310'){g.FillRectangle(&ink,x,y+h*0.34f,w,t);g.FillRectangle(&ink,x,y+h*0.34f,t,h*0.35f);x+=pitch;continue;}
     int mask=0;static const int digits[]={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
     if(c>=L'0'&&c<=L'9')mask=digits[c-L'0'];else if(c==L'-')mask=0x40;else if(c==L'+')mask=0x40;else if(c==L'e'||c==L'E')mask=0x79;else if(c==L'A')mask=0x77;else if(c==L'B')mask=0x7c;else if(c==L'C')mask=0x39;else if(c==L'D')mask=0x5e;else if(c==L'F')mask=0x71;
     if(mask&1)segment(x+t/2,y,x+w-t/2,y+t,true);

@@ -72,6 +72,28 @@ int main() {
   press(L"+");press(L"2");press(L"EXE");if(answer!=26)return 1;press(L"7");if(input!=L"7")return 1;
   press(L"MODE");press(L"2");press(L"1");press(L"+");press(L"2");press(L"ENG");press(L"EXE");
   press(L"3");press(L"+");press(L"4");press(L"ENG");press(L"EXE");press(L"UP");press(L"SHIFT");press(L"EXE");if(result!=L"2")return 1;press(L"DOWN");if(displayedComplex!=std::complex<double>(3,4))return 1;
+  press(L"MODE");press(L"1");
+  // The issue's whole-number fractions must not produce a zero fraction.
+  press(L"1");press(L"ABC");press(L"2");press(L"+");press(L"1");press(L"ABC");press(L"2");press(L"EXE");if(result!=L"1"||answer!=1)return 1;
+  press(L"AC");press(L"2");press(L"ABC");press(L"3");press(L"*");press(L"3");press(L"EXE");if(result!=L"2"||answer!=2)return 1;
+  // Exact result is 8888888/9449772114007: it cannot fit in ten cells.
+  press(L"AC");for(auto k:{L"1",L"ABC",L"1",L"2",L"3",L"4",L"5",L"6",L"7",L"+",L"1",L"ABC",L"7",L"6",L"5",L"4",L"3",L"2",L"1",L"EXE"})press(k);
+  if(result!=L"9.406457524e-07"||std::abs(answer-9.4064575238e-7)>1e-17)return 1;
+  press(L"AC");for(auto k:{L"1",L"ABC",L"2",L"+",L"1",L"ABC",L"4",L"EXE"})press(k);if(result!=L"3\u23104"||answer!=0.75)return 1;
+  press(L"ABC");if(result!=L"0.7500000000")return 1;press(L"ABC");if(result!=L"3\u23104")return 1;
+  press(L"AC");for(auto k:{L"0",L".",L"5",L"EXE",L"ABC"})press(k);if(result!=L"1\u23102")return 1;
+  press(L"AC");for(auto k:{L"1",L"/",L"2",L"EXE",L"ABC"})press(k);if(result!=L"1\u23102")return 1;
+  press(L"AC");for(auto k:{L"1",L"ABC",L"1",L"ABC",L"2",L"EXE"})press(k);if(result!=L"1\u23101\u23102")return 1;
+  press(L"SHIFT");press(L"ABC");if(result!=L"3\u23102")return 1;
+  press(L"AC");for(auto k:{L"1",L"ABC",L"0",L"EXE"})press(k);if(result!=L"Error")return 1;
+  press(L"AC");memory=0;for(auto k:{L"3",L"EXE",L"4",L"MPLUS"})press(k);if(answer!=4||memory!=4)return 1;
+  press(L"ANS");press(L"EXE");if(answer!=4||result!=L"4")return 1;
+  press(L"AC");press(L"6");press(L"SHIFT");press(L"MPLUS");if(answer!=6||memory!=-2)return 1;
+  press(L"AC");for(auto k:{L"1",L"EXP",L"NEG",L"9",L"9",L"/",L"1",L"0",L"EXE"})press(k);if(answer!=0||result!=L"0")return 1;
+  press(L"AC");for(auto k:{L"1",L"EXP",L"NEG",L"9",L"9",L"EXE"})press(k);if(answer!=1e-99)return 1;
+  press(L"AC");for(auto k:{L"1",L"EXP",L"1",L"0",L"0",L"EXE"})press(k);if(result!=L"Error")return 1;
+  {std::wstring s=L"1e-99/10*10";if(Parser{s,0,true}.evaluate()!=0)return 1;}
+  {std::wstring s=L"1e-99/10";if(ComplexParser{s,0}.evaluate()!=std::complex<double>(0,0))return 1;}
   try { completedExpression(L"1)"); return 1; } catch (const std::exception&) {}
   std::cout << "Core checks passed\n";
 }

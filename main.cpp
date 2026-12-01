@@ -17,6 +17,7 @@
 #include "formulas.h"
 #include "regression.h"
 #include "lcd-render.h"
+#include "fraction.h"
 #pragma comment(lib, "gdiplus.lib")
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
@@ -28,7 +29,7 @@ std::vector<Key> keys;
 std::wstring input, result=L"0", message;
 size_t inputCursor=0;
 bool showingResult=false;
-struct HistoryEntry {std::wstring expression, result;std::complex<double> complexValue{};bool imagPart=false;};
+struct HistoryEntry {std::wstring expression, result;std::complex<double> complexValue{};bool imagPart=false;bool fractionAvailable=false, fractionShown=false, improper=false;Rational fraction{0,1};};
 std::vector<HistoryEntry> history;
 int historyIndex=-1;
 HistoryEntry historyReturn;
@@ -37,6 +38,8 @@ size_t historyReturnCursor=0;
 bool shift=false, degree=true;
 bool alpha=false;
 bool hyperbolic=false;
+bool fractionResultAvailable=false, fractionResultShown=false, fractionImproper=false;
+Rational lastFraction{0,1};
 enum class Pending { None, Recall, Store };
 Pending pending=Pending::None;
 double answer=0;
@@ -68,18 +71,24 @@ bool formulaSecond=false, formulaLook=false;
 const wchar_t* constantNames[]={L"mp",L"mn",L"me",L"mmu",L"a0",L"h",L"muN",L"muB",L"hbar",L"alpha",L"re",L"lc",L"gp",L"lcp",L"lcn",L"Rinf",L"u",L"mup",L"mue",L"mun",L"mumu",L"F",L"e",L"NA",L"k",L"Vm",L"R",L"C0",L"C1",L"C2",L"sigma",L"eps0",L"mu0",L"phi0",L"g",L"G0",L"Z0",L"t",L"G",L"atm"};
 const double constantValues[]={1.672621777e-27,1.674927351e-27,9.10938291e-31,1.883531475e-28,5.2917721092e-11,6.62606957e-34,5.05078353e-27,9.27400968e-24,1.054571726e-34,0.0072973525698,2.8179403267e-15,2.4263102389e-12,267522200.5,1.32140985623e-15,1.3195909068e-15,10973731.568539,1.660538921e-27,1.410606743e-26,-9.2847643e-24,-9.6623647e-27,-4.49044807e-26,96485.3365,1.602176565e-19,6.02214129e23,1.3806488e-23,0.022413968,8.3144621,299792458,3.74177153e-16,0.01438777,5.670373e-8,8.854187817e-12,1.2566370614e-6,2.067833758e-15,9.80665,7.7480917346e-5,376.730313461,273.15,6.67384e-11,101325};
 
+double checkedCalculatorValue(double value){
+  if(!std::isfinite(value)||std::abs(value)>=1e100)throw std::runtime_error("math range");
+  return value!=0 && std::abs(value)<1e-99?0:value;
+}
+
 struct Parser {
   const std::wstring& s; size_t p=0; bool deg;
   void space(){ while(p<s.size() && iswspace(s[p])) ++p; }
   bool eat(wchar_t c){space(); if(p<s.size() && s[p]==c){++p;return true;} return false;}
-  double expression(){double v=term(); for(;;){if(eat(L'+')) v+=term(); else if(eat(L'-')) v-=term(); else return v;}}
-  double term(){double v=permutation(); for(;;){if(eat(L'*')) v*=permutation(); else if(eat(L'/')) {double d=permutation(); if(d==0) throw std::runtime_error("division"); v/=d;} else {space(); if(p<s.size() && (s[p]==L'(' || iswalpha(s[p]))) v*=permutation(); else return v;}}}
+  double expression(){double v=term(); for(;;){if(eat(L'+')) v=checkedCalculatorValue(v+term()); else if(eat(L'-')) v=checkedCalculatorValue(v-term()); else return v;}}
+  double term(){double v=permutation(); for(;;){if(eat(L'*')) v=checkedCalculatorValue(v*permutation()); else if(eat(L'/')) {double d=permutation(); if(d==0) throw std::runtime_error("division"); v=checkedCalculatorValue(v/d);} else {space(); if(p<s.size() && (s[p]==L'(' || iswalpha(s[p]))) v=checkedCalculatorValue(v*permutation()); else return v;}}}
   double permutation(){double n=unary(); for(;;){bool perm=eat(L'\uE000'); if(!perm && !eat(L'\uE001'))return n; double r=unary(); if(n<0||r<0||floor(n)!=n||floor(r)!=r||r>n||n>69)throw std::runtime_error("math"); double v=1; for(int j=0;j<(int)r;j++){v*=n-j; if(!perm)v/=(j+1);} n=v;}}
-  double power(){double v=atom(); for(;;){if(eat(L'~')){if(v==0)throw std::runtime_error("math"); v=1/v;} else if(eat(L'!')){if(v<0 || v>69 || floor(v)!=v)throw std::runtime_error("math"); v=tgamma(v+1);} else if(eat(L'%'))v/=100; else break;} if(eat(L'^')) v=std::pow(v,unary()); return v;}
-  double unary(){if(eat(L'-')) return -unary(); if(eat(L'+')) return unary(); return power();}
+  double power(){double v=checkedCalculatorValue(atom()); for(;;){if(eat(L'~')){if(v==0)throw std::runtime_error("math"); v=checkedCalculatorValue(1/v);} else if(eat(L'!')){if(v<0 || v>69 || floor(v)!=v)throw std::runtime_error("math"); v=checkedCalculatorValue(tgamma(v+1));} else if(eat(L'%'))v=checkedCalculatorValue(v/100); else break;} if(eat(L'^')) v=checkedCalculatorValue(std::pow(v,unary())); return v;}
+  double unary(){if(eat(L'-')) return -unary(); if(eat(L'+')) return unary(); return fraction();}
+  double fraction(){double a=power();if(!eat(L'\u2310'))return a;double b=power();if(!eat(L'\u2310')){if(b==0)throw std::runtime_error("division");return checkedCalculatorValue(a/b);}double c=power();if(c==0)throw std::runtime_error("division");return checkedCalculatorValue(a+(a<0?-1:1)*b/c);}
   double atom(){
     space(); if(eat(L'(')){double v=expression(); if(!eat(L')')) throw std::runtime_error("parenthesis"); return v;}
-    if(p<s.size() && (iswdigit(s[p]) || s[p]==L'.')) {const wchar_t* start=s.c_str()+p; wchar_t* end=nullptr; double v=wcstod(start,&end); if(end==start) throw std::runtime_error("number"); p+=end-start; return v;}
+    if(p<s.size() && (iswdigit(s[p]) || s[p]==L'.')) {const wchar_t* start=s.c_str()+p; wchar_t* end=nullptr; double v=wcstod(start,&end); if(end==start) throw std::runtime_error("number"); p+=end-start; return checkedCalculatorValue(v);}
     size_t start=p; while(p<s.size() && iswalpha(s[p])) ++p;
     std::wstring name=s.substr(start,p-start);
     if(name==L"Ans") return answer;
@@ -99,7 +108,7 @@ struct Parser {
     if(name==L"sqrt") return sqrt(v); if(name==L"log") return log10(v); if(name==L"ln") return log(v);
     throw std::runtime_error("function");
   }
-  double evaluate(){double v=expression(); space(); if(p!=s.size() || !std::isfinite(v)) throw std::runtime_error("math"); return v;}
+  double evaluate(){double v=expression(); space(); if(p!=s.size()) throw std::runtime_error("syntax"); return checkedCalculatorValue(v);}
 };
 
 struct BaseParser {
@@ -129,13 +138,14 @@ struct BaseParser {
 
 struct ComplexParser {
   using C=std::complex<double>;
+  static C checked(C value){return C(checkedCalculatorValue(value.real()),checkedCalculatorValue(value.imag()));}
   const std::wstring& s; size_t p=0;
   void space(){while(p<s.size() && iswspace(s[p]))++p;}
   bool eat(wchar_t c){space(); if(p<s.size() && s[p]==c){++p;return true;}return false;}
-  C expression(){C v=term(); for(;;){if(eat(L'+'))v+=term();else if(eat(L'-'))v-=term();else return v;}}
-  C term(){C v=unary(); for(;;){if(eat(L'*'))v*=unary();else if(eat(L'/')){C d=unary();if(std::abs(d)==0)throw std::runtime_error("math");v/=d;}else{space();if(p<s.size() && (s[p]==L'('||iswalpha(s[p])))v*=unary();else return v;}}}
+  C expression(){C v=term(); for(;;){if(eat(L'+'))v=checked(v+term());else if(eat(L'-'))v=checked(v-term());else return v;}}
+  C term(){C v=unary(); for(;;){if(eat(L'*'))v=checked(v*unary());else if(eat(L'/')){C d=unary();if(std::abs(d)==0)throw std::runtime_error("math");v=checked(v/d);}else{space();if(p<s.size() && (s[p]==L'('||iswalpha(s[p])))v=checked(v*unary());else return v;}}}
   C unary(){if(eat(L'-'))return -unary();if(eat(L'+'))return unary();return power();}
-  C power(){C v=atom();for(;;){if(eat(L'~')){if(std::abs(v)==0)throw std::runtime_error("math");v=C(1)/v;}else if(eat(L'%'))v/=100;else break;} if(eat(L'^'))v=std::pow(v,unary());return v;}
+  C power(){C v=checked(atom());for(;;){if(eat(L'~')){if(std::abs(v)==0)throw std::runtime_error("math");v=checked(C(1)/v);}else if(eat(L'%'))v=checked(v/100.0);else break;} if(eat(L'^'))v=checked(std::pow(v,unary()));return v;}
   C atom(){
     if(eat(L'(')){C v=expression();if(!eat(L')'))throw std::runtime_error("syntax");return v;}
     space();if(p<s.size() && (iswdigit(s[p])||s[p]==L'.')){const wchar_t* start=s.c_str()+p;wchar_t* end=nullptr;double v=wcstod(start,&end);if(end==start)throw std::runtime_error("syntax");p+=end-start;return C(v);}
@@ -145,7 +155,7 @@ struct ComplexParser {
     if(name.empty()||!eat(L'('))throw std::runtime_error("syntax");C v=expression();if(!eat(L')'))throw std::runtime_error("syntax");
     if(name==L"sqrt"){if(v.imag()==0)v.imag(0);return std::sqrt(v);}if(name==L"abs")return C(std::abs(v));if(name==L"conj")return std::conj(v);if(name==L"arg")return C(std::arg(v)*(degree?180/3.14159265358979323846:1));throw std::runtime_error("function");
   }
-  C evaluate(){C v=expression();space();if(p!=s.size()||!std::isfinite(v.real())||!std::isfinite(v.imag()))throw std::runtime_error("math");return v;}
+  C evaluate(){C v=expression();space();if(p!=s.size())throw std::runtime_error("syntax");return checked(v);}
 };
 
 std::wstring formatBase(int64_t value,int base){
@@ -179,6 +189,21 @@ std::wstring format(double n){
   else o<<std::fixed<<std::setprecision(10)<<n;
   return o.str();
 }
+std::wstring fractionDecimal(double n){
+  if(n!=0 && std::abs(n)<0.01){std::wostringstream out;out<<std::scientific<<std::setprecision(9)<<n;return out.str();}
+  return format(n);
+}
+std::wstring formatFractionResult(const std::wstring& expression,double value){
+  fractionResultAvailable=false;fractionResultShown=false;fractionImproper=false;
+  const bool usedFraction=expression.find(L'\u2310')!=std::wstring::npos;
+  try{
+    RationalParser parser{expression};Rational exact=parser.evaluate();
+    double rationalValue=(double)exact.n/exact.d;
+    if((value==0 && rationalValue!=0)||(value!=0 && std::abs(rationalValue-value)>std::abs(value)*1e-13))return usedFraction?fractionDecimal(value):format(value);
+    std::wstring text=fractionText(exact);if(text.empty()||text.size()>10)return usedFraction?fractionDecimal(value):format(value);
+    lastFraction=exact;fractionResultAvailable=true;fractionResultShown=usedFraction&&exact.d!=1;return usedFraction?text:format(value);
+  }catch(const std::exception&){return usedFraction?fractionDecimal(value):format(value);}
+}
 std::wstring displayInput(const std::wstring& source){
   std::wstring text=source;
   const std::pair<std::wstring,std::wstring> substitutions[]={
@@ -196,18 +221,18 @@ size_t tokenLength(const std::wstring& text,size_t pos){
   return 1;
 }
 size_t previousToken(size_t pos){size_t previous=0;for(size_t i=0;i<pos;){previous=i;size_t next=i+tokenLength(input,i);if(next>=pos)return previous;i=next;}return 0;}
-void clearInput(){input.clear();inputCursor=0;showingResult=false;historyIndex=-1;}
+void clearInput(){input.clear();inputCursor=0;showingResult=false;historyIndex=-1;fractionResultAvailable=false;fractionResultShown=false;}
 void insertText(const std::wstring& text){
   if(showingResult && !formulaStage){
     bool takesLeft=!text.empty() && (text==L"+"||text==L"-"||text==L"*"||text==L"/"||text==L"^("||text==L"^2"||text==L"^3"||text==L"~"||text==L"!"||text==L"%");
-    input=takesLeft?L"Ans":L"";inputCursor=input.size();showingResult=false;
+    input=takesLeft?L"Ans":L"";inputCursor=input.size();showingResult=false;fractionResultAvailable=false;fractionResultShown=false;
   }
   inputCursor=std::min(inputCursor,input.size());input.insert(inputCursor,text);inputCursor+=text.size();historyIndex=-1;
 }
 void insertText(wchar_t c){insertText(std::wstring(1,c));}
 void rememberResult(){
   if(statMode||regMode)return;
-  if(history.empty()||history.back().expression!=input||history.back().result!=result)history.push_back({input,result,displayedComplex,showImag});
+  if(history.empty()||history.back().expression!=input||history.back().result!=result)history.push_back({input,result,displayedComplex,showImag,fractionResultAvailable,fractionResultShown,fractionImproper,lastFraction});
   if(history.size()>30)history.erase(history.begin());historyIndex=-1;showingResult=true;inputCursor=input.size();
 }
 void replayKey(const std::wstring& key){
@@ -220,14 +245,14 @@ void replayKey(const std::wstring& key){
   }
   if(statMode||regMode||history.empty())return;
   if(key==L"UP"){
-    if(historyIndex<0){historyReturn={input,result,displayedComplex,showImag};historyReturnWasResult=showingResult;historyReturnCursor=inputCursor;historyIndex=(int)history.size()-1-(showingResult?1:0);if(historyIndex<0)return;}
+    if(historyIndex<0){historyReturn={input,result,displayedComplex,showImag,fractionResultAvailable,fractionResultShown,fractionImproper,lastFraction};historyReturnWasResult=showingResult;historyReturnCursor=inputCursor;historyIndex=(int)history.size()-1-(showingResult?1:0);if(historyIndex<0)return;}
     else if(historyIndex>0)--historyIndex;
   }else if(key==L"DOWN"){
     if(historyIndex<0)return;
     if(historyIndex+1<(int)history.size()-(historyReturnWasResult?1:0))++historyIndex;
-    else{input=historyReturn.expression;result=historyReturn.result;displayedComplex=historyReturn.complexValue;showImag=historyReturn.imagPart;showingResult=historyReturnWasResult;inputCursor=std::min(historyReturnCursor,input.size());historyIndex=-1;return;}
+    else{input=historyReturn.expression;result=historyReturn.result;displayedComplex=historyReturn.complexValue;showImag=historyReturn.imagPart;fractionResultAvailable=historyReturn.fractionAvailable;fractionResultShown=historyReturn.fractionShown;fractionImproper=historyReturn.improper;lastFraction=historyReturn.fraction;showingResult=historyReturnWasResult;inputCursor=std::min(historyReturnCursor,input.size());historyIndex=-1;return;}
   }
-  if(historyIndex>=0){input=history[historyIndex].expression;result=history[historyIndex].result;displayedComplex=history[historyIndex].complexValue;showImag=history[historyIndex].imagPart;inputCursor=input.size();showingResult=true;}
+  if(historyIndex>=0){const auto& h=history[historyIndex];input=h.expression;result=h.result;displayedComplex=h.complexValue;showImag=h.imagPart;fractionResultAvailable=h.fractionAvailable;fractionResultShown=h.fractionShown;fractionImproper=h.improper;lastFraction=h.fraction;inputCursor=input.size();showingResult=true;}
 }
 // Consolas' radical glyph resembles a bare tick at this size. Draw the
 // vinculum separately over the argument, ending at its matching parenthesis.
@@ -320,6 +345,15 @@ void press(const std::wstring& k){
   if(k==L"FMLA" && sh && formulaStage==2){formulaLook=!formulaLook;return;}
   if(sh && k==L"7"){menu=Menu::Constants; menuPage=0; return;}
   if(sh && (statMode||regMode) && (k==L"1" || k==L"2")){menu=k==L"1"?Menu::Sum:regMode?Menu::RegRoot:Menu::Var; menuPage=0; return;}
+  if(k==L"ABC"){
+    if(showingResult && fractionResultAvailable){
+      if(sh){bool next=!fractionImproper;std::wstring value=fractionText(lastFraction,next);if(!value.empty()){fractionImproper=next;fractionResultShown=true;result=value;}}
+      else if(fractionResultShown){fractionResultShown=false;result=format(answer);}
+      else {std::wstring value=fractionText(lastFraction,fractionImproper);if(!value.empty()){fractionResultShown=true;result=value;}}
+    }else if(!showingResult && !sh && !baseMode && !complexMode){insertText(L'\u2310');}
+    else message=L"Not implemented";
+    return;
+  }
   if(complexMode && sh && k==L"EXE"){showImag=!showImag;result=format(showImag?displayedComplex.imag():displayedComplex.real());return;}
   if(complexMode && !sh && k==L"ENG"){insertText(L"i");return;}
   if(complexMode && sh && (k==L"(" || k==L")" || k==L",")){insertText(k==L"("?L"arg(":k==L")"?L"abs(":L"conj(");return;}
@@ -336,12 +370,12 @@ void press(const std::wstring& k){
     if(k.size()==1 && iswdigit(k[0]) && k[0]-L'0'>=currentBase)return;
     if(k==L".")return;
   }
-  if(k==L"EXE"){if(input.empty())return;try{std::wstring complete=completedExpression(input); if(baseMode){BaseParser parser{complete,0,currentBase}; answer=(double)parser.evaluate(); result=formatBase((int64_t)answer,currentBase);} else if(complexMode){ComplexParser parser{complete,0}; complexAnswer=parser.evaluate(); if(std::abs(complexAnswer.real())<1e-14*std::abs(complexAnswer))complexAnswer.real(0);if(std::abs(complexAnswer.imag())<1e-14*std::abs(complexAnswer))complexAnswer.imag(0);displayedComplex=complexAnswer;answer=complexAnswer.real();showImag=false;result=format(answer);} else {Parser parser{complete,0,degree}; answer=parser.evaluate(); result=format(answer);}rememberResult();}catch(...){result=L"Error";} return;}
+  if(k==L"EXE"){if(input.empty())return;try{std::wstring complete=completedExpression(input); if(baseMode){BaseParser parser{complete,0,currentBase}; answer=(double)parser.evaluate(); result=formatBase((int64_t)answer,currentBase);} else if(complexMode){ComplexParser parser{complete,0}; complexAnswer=parser.evaluate(); if(std::abs(complexAnswer.real())<1e-14*std::abs(complexAnswer))complexAnswer.real(0);if(std::abs(complexAnswer.imag())<1e-14*std::abs(complexAnswer))complexAnswer.imag(0);displayedComplex=complexAnswer;answer=complexAnswer.real();showImag=false;result=format(answer);} else {Parser parser{complete,0,degree}; answer=parser.evaluate(); result=formatFractionResult(complete,answer);}rememberResult();}catch(...){result=L"Error";} return;}
   if(k==L"MPLUS"){
     if(regMode){try{size_t comma=input.find(L',');if(comma==std::wstring::npos || input.find(L',',comma+1)!=std::wstring::npos)throw std::runtime_error("syntax");std::wstring x=completedExpression(input.substr(0,comma)),y=completedExpression(input.substr(comma+1));Parser xp{x,0,degree},yp{y,0,degree};std::pair<double,double> value{xp.evaluate(),yp.evaluate()};if(sh){auto it=std::find(pairs.rbegin(),pairs.rend(),value);if(it!=pairs.rend())pairs.erase(std::next(it).base());}else{if(pairs.size()>=40)throw std::runtime_error("full");pairs.push_back(value);}result=L"n="+std::to_wstring(pairs.size());clearInput();}catch(...){result=L"Error";}return;}
-    try{double v=answer; if(!input.empty()){std::wstring complete=completedExpression(input); Parser parser{complete,0,degree}; v=parser.evaluate();}
+    try{double v=answer; if(!showingResult && !input.empty()){std::wstring complete=completedExpression(input); Parser parser{complete,0,degree}; v=parser.evaluate();}
       if(statMode){if(sh){auto it=std::find(samples.rbegin(),samples.rend(),v); if(it!=samples.rend())samples.erase(std::next(it).base());} else samples.push_back(v); result=L"n="+std::to_wstring(samples.size()); clearInput();}
-      else {memory+=sh?-v:v; result=format(memory);}
+      else {double next=checkedCalculatorValue(memory+(sh?-v:v));memory=next;answer=v;result=format(v);showingResult=true;inputCursor=input.size();historyIndex=-1;fractionResultAvailable=false;fractionResultShown=false;}
     }catch(...){result=L"Error";} return;
   }
   if(sh && k==L"("){insertText(L"%"); return;}

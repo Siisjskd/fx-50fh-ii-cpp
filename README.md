@@ -6,6 +6,8 @@ A native Windows calculator prototype based on the behavior and layout of the FX
 
 Current features include ordinary and scientific arithmetic, partial complex and base-n modes, partial single-variable statistics, linear regression, variables and constants, and 23 built-in formulas. See the source and tests for the actual implementation and its limitations.
 
+In ordinary mode, use `a b/c` to enter fractions and mixed fractions. Exact rational results that fit the ten-cell fraction display are shown as fractions; longer or unsupported exact representations fall back to decimal. For supported results, `a b/c` toggles fraction/decimal and `SHIFT` + `a b/c` toggles mixed/improper form. Some complex expressions do not yet retain exact fraction representations.
+
 Non-integer results display ten decimal places where practical. The result font scales to fit the screen; very large and very small numbers use scientific notation.
 
 The REPLAY pad moves the editing cursor left or right and browses previous calculations up or down in COMP, CMPLX, and BASE modes. The computer arrow keys work as well. The LCD uses a dot-matrix input line and segmented result digits; these are an approximation of the physical display.
