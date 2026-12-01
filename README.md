@@ -4,9 +4,9 @@ A native Windows calculator prototype based on the behavior and layout of the FX
 
 **[Download the Windows preview (v0.2.0)](https://github.com/Siisjskd/fx-50fh-ii-cpp/releases/tag/v0.2.0)** · [Source and build instructions](#build-on-windows) · [中文簡介](#中文簡介)
 
-![Actual Windows calculator prototype window](screenshot.png)
-
 **This project is incomplete.** Program mode, non-linear regression, and some functions and edge cases are not implemented. It has not been fully checked against a physical calculator; do not rely on it for important calculations or exams.
+
+<img src="screenshot.png" alt="Actual Windows calculator prototype window" width="280">
 
 ## Try it on Windows
 
