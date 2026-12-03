@@ -21,7 +21,7 @@ int main() {
   input=L"asin(0.5"; press(L"EXE"); if(std::abs(answer-30)>1e-8) return 1;
   press(L"AC"); press(L"2"); press(L"("); press(L"3"); press(L"+"); press(L"4"); press(L"EXE"); if(answer!=14) return 1;
   if(format(1e-20)==L"0") return 1;
-  if(format(1.0/3.0)!=L"0.3333333333" || format(12.5)!=L"12.5000000000" || format(42)!=L"42") return 1;
+  if(format(1.0/3.0)!=L"0.3333333333" || format(12.5)!=L"12.5" || format(42)!=L"42" || format(2.0/2.0)!=L"1") return 1;
   press(L"MODE"); press(L"4"); if(!statMode) return 1;
   press(L"1"); press(L"MPLUS"); press(L"3"); press(L"MPLUS");
   press(L"SHIFT"); press(L"2"); press(L"1"); press(L"EXE"); if(std::abs(answer-2)>1e-8) return 1;
@@ -80,9 +80,12 @@ int main() {
   press(L"AC");for(auto k:{L"1",L"ABC",L"1",L"2",L"3",L"4",L"5",L"6",L"7",L"+",L"1",L"ABC",L"7",L"6",L"5",L"4",L"3",L"2",L"1",L"EXE"})press(k);
   if(result!=L"9.406457524e-07"||std::abs(answer-9.4064575238e-7)>1e-17)return 1;
   press(L"AC");for(auto k:{L"1",L"ABC",L"2",L"+",L"1",L"ABC",L"4",L"EXE"})press(k);if(result!=L"3\u23104"||answer!=0.75)return 1;
-  press(L"ABC");if(result!=L"0.7500000000")return 1;press(L"ABC");if(result!=L"3\u23104")return 1;
+  press(L"ABC");if(result!=L"0.75")return 1;press(L"ABC");if(result!=L"3\u23104")return 1;
   press(L"AC");for(auto k:{L"0",L".",L"5",L"EXE",L"ABC"})press(k);if(result!=L"1\u23102")return 1;
   press(L"AC");for(auto k:{L"1",L"/",L"2",L"EXE",L"ABC"})press(k);if(result!=L"1\u23102")return 1;
+  press(L"AC");for(auto k:{L"9",L"/",L"3",L"EXE"})press(k);if(result!=L"3")return 1;
+  press(L"AC");for(auto k:{L"SQRT",L"0",L".",L"2",L"5",L"EXE",L"ABC"})press(k);if(result!=L"1\u23102")return 1;
+  press(L"AC");for(auto k:{L"0",L".",L"7",L"5",L"EXE",L"ANS",L"EXE",L"ABC"})press(k);if(result!=L"3\u23104")return 1;
   press(L"AC");for(auto k:{L"1",L"ABC",L"1",L"ABC",L"2",L"EXE"})press(k);if(result!=L"1\u23101\u23102")return 1;
   press(L"SHIFT");press(L"ABC");if(result!=L"3\u23102")return 1;
   press(L"AC");for(auto k:{L"1",L"ABC",L"0",L"EXE"})press(k);if(result!=L"Error")return 1;

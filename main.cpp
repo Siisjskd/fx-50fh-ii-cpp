@@ -187,11 +187,32 @@ std::wstring format(double n){
   if(magnitude!=0 && (magnitude<1e-10 || magnitude>=1e10)) o<<std::scientific<<std::setprecision(10)<<n;
   else if(std::trunc(n)==n) o<<std::fixed<<std::setprecision(0)<<n;
   else o<<std::fixed<<std::setprecision(10)<<n;
-  return o.str();
+  std::wstring text=o.str();
+  size_t exponent=text.find(L'e'), end=exponent==std::wstring::npos?text.size():exponent;
+  size_t dot=text.find(L'.');
+  if(dot!=std::wstring::npos && dot<end){while(end>dot+1 && text[end-1]==L'0'){text.erase(end-1,1);--end;}if(end==dot+1)text.erase(dot,1);}
+  return text;
 }
 std::wstring fractionDecimal(double n){
   if(n!=0 && std::abs(n)<0.01){std::wostringstream out;out<<std::scientific<<std::setprecision(9)<<n;return out.str();}
   return format(n);
+}
+// For expressions the exact parser cannot represent (such as Ans or sqrt),
+// accept a simple fraction only when it agrees closely with the result.
+bool approximateFraction(double value,Rational& out){
+  if(!std::isfinite(value)||std::abs(value)>=1e10)return false;
+  double x=std::abs(value), original=x;
+  int64_t p0=0,p1=1,q0=1,q1=0;
+  for(int i=0;i<32;++i){
+    double whole=std::floor(x);if(whole>1e9)break;
+    int64_t a=(int64_t)whole;
+    if((p1 && a>(INT64_MAX-p0)/p1)||(q1 && a>(1000000000-q0)/q1))break;
+    int64_t p=a*p1+p0,q=a*q1+q0;if(q<=0||q>1000000000)break;
+    Rational candidate=reduceRational(value<0?-p:p,q);
+    if(std::abs((double)p/q-original)<=std::abs(value)*1e-12 && !fractionText(candidate).empty()){out=candidate;return true;}
+    p0=p1;p1=p;q0=q1;q1=q;double rest=x-whole;if(rest<1e-15)break;x=1.0/rest;
+  }
+  return false;
 }
 std::wstring formatFractionResult(const std::wstring& expression,double value){
   fractionResultAvailable=false;fractionResultShown=false;fractionImproper=false;
@@ -200,9 +221,12 @@ std::wstring formatFractionResult(const std::wstring& expression,double value){
     RationalParser parser{expression};Rational exact=parser.evaluate();
     double rationalValue=(double)exact.n/exact.d;
     if((value==0 && rationalValue!=0)||(value!=0 && std::abs(rationalValue-value)>std::abs(value)*1e-13))return usedFraction?fractionDecimal(value):format(value);
-    std::wstring text=fractionText(exact);if(text.empty()||text.size()>10)return usedFraction?fractionDecimal(value):format(value);
+    std::wstring text=fractionText(exact);if(text.empty()||text.size()>10)throw std::overflow_error("fraction display");
     lastFraction=exact;fractionResultAvailable=true;fractionResultShown=usedFraction&&exact.d!=1;return usedFraction?text:format(value);
-  }catch(const std::exception&){return usedFraction?fractionDecimal(value):format(value);}
+  }catch(const std::exception&){}
+  Rational approximate{};
+  if(approximateFraction(value,approximate)){lastFraction=approximate;fractionResultAvailable=true;}
+  return usedFraction?fractionDecimal(value):format(value);
 }
 std::wstring displayInput(const std::wstring& source){
   std::wstring text=source;
